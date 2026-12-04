@@ -43,6 +43,47 @@ export function Stats() {
         loadRounds()
     }, [])
 
+    useEffect(() => {
+        let socket
+        let reconnectTimer
+        let isMounted = true
+
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+            socket = new WebSocket(`${protocol}//${window.location.host}/ws`)
+
+            socket.addEventListener('open', () => {
+                if (isMounted) setConnectionStatus('Connected')
+            })
+
+            socket.addEventListener('message', (event) => {
+                try {
+                    const data = JSON.parse(event.data)
+                    if (data.type === 'round-created' && data.round) {
+                        setLiveRounds((current) => [data.round, ...current].slice(0, 10))
+                    }
+                } catch {
+                    // Ignore malformed messages and keep the live feed running.
+                }
+            })
+
+            socket.addEventListener('close', () => {
+                if (!isMounted) return
+                setConnectionStatus('Reconnecting')
+                reconnectTimer = window.setTimeout(connect, 3000)
+            })
+
+            socket.addEventListener('error', () => socket.close())
+        }
+
+        connect()
+        return () => {
+            isMounted = false
+            window.clearTimeout(reconnectTimer)
+            socket?.close()
+        }
+    }, [])
+
     const sortedRounds = [...rounds].sort((a, b) =>
         String(b.date || '').localeCompare(String(a.date || ''))
     )

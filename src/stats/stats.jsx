@@ -15,6 +15,8 @@ function formatDate(dateString) {
 export function Stats() {
     const [rounds, setRounds] = useState([])
     const [message, setMessage] = useState('')
+    const [liveRounds, setLiveRounds] = useState([])
+    const [connectionStatus, setConnectionStatus] = useState('Connecting')
 
     useEffect(() => {
         async function loadRounds() {
@@ -132,11 +134,17 @@ export function Stats() {
 
             <hr />
             <h2>Live Round Updates</h2>
-            <p>Sample updates from other Roundly golfers (mock data - but this will be websocket).</p>
-            <div className="live-updates">
-                <p><strong>Jake:</strong> Just finished a round at Oglebay - 73</p>
-                <p><strong>Sam:</strong> Just finished a round at Sleepy Ridge - 76</p>
-                <p><strong>Alex:</strong> Just finished a round at Stonewall Resort - 71</p>
+            <p role="status">Live score connection: <strong>{connectionStatus}</strong></p>
+            <div className="live-updates" aria-live="polite">
+                {liveRounds.length === 0 ? (
+                    <p>New scores shared by Roundly golfers will appear here while you are connected.</p>
+                ) : (
+                    liveRounds.map((round) => (
+                        <p key={round.id}>
+                            <strong>{round.course}</strong> — score {round.score} ({formatDate(round.date)})
+                        </p>
+                    ))
+                )}
             </div>
         </section>
     );

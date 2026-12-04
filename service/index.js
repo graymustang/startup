@@ -3,10 +3,14 @@ const cookieParser = require("cookie-parser");
 const bcrypt = require("bcryptjs");
 const { v4: uuidv4 } = require("uuid");
 const { MongoClient } = require("mongodb")
+const http = require("node:http")
 const fs = require("node:fs");
 const path = require("node:path")
+const { WebSocketServer, WebSocket } = require("ws")
 
 const app = express();
+const server = http.createServer(app)
+const webSocketServer = new WebSocketServer({ noServer: true })
 const port = process.argv.length > 2 ? process.argv[2] : 4000
 const authCookieName = "token"
 
@@ -16,6 +20,21 @@ app.use(express.static("public"))
 
 const apiRouter = express.Router()
 app.use("/api", apiRouter)
+
+server.on("upgrade", (request, socket, head) => {
+  const requestUrl = new URL(request.url, `http://${request.headers.host}`)
+  if (requestUrl.pathname !== "/ws") {
+    socket.destroy()
+    return
+  }
+
+  webSocketServer.handleUpgrade(request, socket, head, (webSocket) => {
+    webSocketServer.emit("connection", webSocket, request)
+  })
+})
+webSocketServer.on("connection", (webSocket) => {
+  webSocket.send(JSON.stringify({ type: "connected" }))
+})
 
 //not using temporary storage anymore
 let users
@@ -134,6 +153,7 @@ apiRouter.post("/rounds", verifyAuth, async (req, res) => {
   };
 
   await rounds.insertOne(newRound)
+  broadcastRound(newRound)
   res.status(201).send(newRound)
 });
 
@@ -183,9 +203,9 @@ async function start() {
   await users.createIndex({ token: 1 }, { sparse: true })
   await rounds.createIndex({ userId: 1, date: -1 })
 
-  app.listen(port, () => {
+  server.listen(port, () => {
     console.log(
-      `Roundly service listening on port ${port}; connected to MongoDB database ${dbName}`,
+      `Roundly service listening on port ${port} and connected to MongoDB database ${dbName}`,
     );
   });
 }

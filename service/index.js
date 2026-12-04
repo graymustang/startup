@@ -210,6 +210,23 @@ async function start() {
   });
 }
 
+function broadcastRound(round) {
+  const publicRound = {
+    id: round.id,
+    course: round.course,
+    score: round.score,
+    date: round.date,
+    createdAt: round.createdAt,
+  }
+  const message = JSON.stringify({ type: "round-created", round: publicRound })
+
+  for (const client of webSocketServer.clients) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(message)
+    }
+  }
+}
+
 function setAuthCookie(res, authToken) {
   res.cookie(authCookieName, authToken, {
     secure: process.env.NODE_ENV === "production",
